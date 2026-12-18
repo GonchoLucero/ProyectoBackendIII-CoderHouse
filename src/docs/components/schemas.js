@@ -218,6 +218,7 @@ export const schemas = {
 
   Order: {
     type: 'object',
+    description: 'Envío (pedido) de un cliente. Cada pedido tiene una entrega asociada con su código de seguimiento.',
     properties: {
       _id: objectId,
       code: { type: 'string', example: 'ORD-1A2B3C4D' },
@@ -233,6 +234,50 @@ export const schemas = {
       receipts: { type: 'array', items: ref('FileMetadata'), description: 'Comprobantes del pedido (solo metadatos).' },
       createdAt: dateTime,
       updatedAt: dateTime,
+    },
+  },
+
+  OrderUpdate: {
+    type: 'object',
+    minProperties: 1,
+    description: 'Al menos uno de estos campos. Solo se puede editar un pedido en estado PENDING. Si cambian los ítems se recalcula el total.',
+    properties: {
+      items: { type: 'array', minItems: 1, items: ref('OrderItem') },
+      priority: { type: 'string', enum: values(ORDER_PRIORITY) },
+      shippingAddress: ref('ShippingAddress'),
+    },
+  },
+
+  TrackingInfo: {
+    type: 'object',
+    description: 'Seguimiento público de un envío. No incluye datos personales del cliente ni la dirección completa.',
+    properties: {
+      trackingCode: { type: 'string', example: 'SN-A1B2C3D4E5' },
+      status: { type: 'string', enum: values(DELIVERY_STATUS), example: DELIVERY_STATUS.IN_TRANSIT },
+      estimatedDeliveryDate: { ...dateTime, nullable: true },
+      deliveredAt: { ...dateTime, nullable: true },
+      lastUpdate: dateTime,
+      order: {
+        type: 'object',
+        properties: {
+          code: { type: 'string', example: 'ORD-1A2B3C4D' },
+          status: { type: 'string', enum: values(ORDER_STATUS), example: ORDER_STATUS.SHIPPED },
+          priority: { type: 'string', enum: values(ORDER_PRIORITY) },
+          createdAt: dateTime,
+        },
+      },
+      destination: {
+        type: 'object',
+        properties: { city: { type: 'string', example: 'Rosario' }, province: { type: 'string', example: 'Santa Fe' } },
+      },
+      courier: {
+        nullable: true,
+        type: 'object',
+        properties: {
+          first_name: { type: 'string', example: 'Luis' },
+          vehicle: { type: 'string', enum: values(VEHICLE_TYPES) },
+        },
+      },
     },
   },
 

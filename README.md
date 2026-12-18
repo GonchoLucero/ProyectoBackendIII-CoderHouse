@@ -1,5 +1,86 @@
 # ShipNow API
 
+API REST para una empresa de envíos: gestiona **usuarios** (clientes, repartidores y administradores), **productos**, **envíos** (pedidos con su entrega y código de seguimiento), **carga de documentos y comprobantes** y **datos de prueba**. 
+
+## Inicio rápido
+
+```bash
+docker-compose up --build
+
+# Sin Docker
+npm install
+cp .env.example .env      
+npm run dev
+
+npm test
+```
+
+## Tecnologías
+
+| Área | Herramientas |
+|---|---|
+| Runtime y framework | Node.js 22, Express 5 (ES Modules) |
+| Base de datos | MongoDB + Mongoose |
+| Configuración | dotenv (variables validadas al iniciar) |
+| Seguridad | bcrypt (hash de passwords) |
+| Mocking | @faker-js/faker |
+| Logging | Winston (`error.log` + `combined.log`) |
+| Documentación | Swagger / OpenAPI 3 (swagger-ui-express) |
+| Archivos | Multer |
+| Performance | compression (gzip), índices de MongoDB, paginación |
+| Testing | Mocha, Chai, Supertest, mongodb-memory-server |
+| Despliegue | Docker (multi-stage) y Docker Compose |
+
+## Arquitectura
+
+Arquitectura **por capas**. Cada request recorre siempre el mismo camino y cada capa tiene una sola responsabilidad:
+
+```
+Request → Router → [middlewares] → Controller → Service → Repository → Model (Mongoose) → MongoDB
+                                                      ↘ errores de dominio → errorHandler → respuesta JSON
+```
+
+| Capa | Carpeta | Responsabilidad |
+|---|---|---|
+| Routes | `src/routes/` | Solo conectan path + middlewares con el método del controller |
+| Middlewares | `src/middlewares/` | Carga de archivos, bloqueo de endpoints internos, log HTTP y **manejo global de errores** |
+| Controllers | `src/controllers/` | Única puerta de entrada HTTP: leen `req`, llaman al service y responden |
+| Services | `src/services/` | **Lógica de negocio**: validaciones, reglas de estados, relaciones, cálculos |
+| Repositories | `src/repositories/` | **Único lugar que accede a MongoDB**: filtros, proyecciones, populate, paginación |
+| Models | `src/models/` | Esquemas de Mongoose (solo definición) |
+| Config | `src/config/` | Variables de entorno, logger, MongoDB, Multer |
+| Errors | `src/errors/` | Diccionario de errores y errores personalizados del dominio |
+| Docs | `src/docs/` | Especificación de Swagger, separada de las rutas |
+| Mocks | `src/mocks/` | Fábricas de datos falsos que respetan los modelos y las constantes |
+| Constants | `src/constants/` | Roles, estados, prioridades, límites (sin strings sueltos) |
+
+`src/app.js` arma la app de Express (la importan los tests) y `src/server.js` valida la configuración, conecta a MongoDB y abre el puerto.
+
+## Endpoints principales
+
+La referencia completa, con bodies, respuestas y errores, está en **Swagger** (`/api/docs`).
+
+| Recurso | Endpoints |
+|---|---|
+| Health | `GET /health` |
+| Usuarios | `GET/POST /api/users` · `GET/PUT/DELETE /api/users/{uid}` |
+| Envíos (pedidos) | `GET/POST /api/orders` · `GET/PUT/DELETE /api/orders/{oid}` · `PATCH /api/orders/{oid}/status` |
+| Entregas | `GET /api/deliveries` · `GET /api/deliveries/{did}` |
+| Tracking | `GET /api/tracking/{trackingCode}` |
+| Carga de archivos | `POST /api/users/{uid}/documents` · `POST /api/orders/{oid}/receipts` · `POST /api/deliveries/{did}/receipts` |
+| Productos | `GET/POST /api/products` · `GET/PUT/DELETE /api/products/{pid}` |
+| Mocks (internos) | `GET /api/mocks/users`, `/couriers`, `/orders`, `/deliveries`, `/dataset` · `POST /api/mocks/seed`, `/seed/all` · `DELETE /api/mocks/seed` |
+| Logger (interno) | `GET /api/logger/test` |
+| Documentación | `GET /api/docs` · `GET /api/docs.json` |
+
+### Flujo de un envío
+
+1. `POST /api/orders` crea el envío en `PENDING` y su entrega en `PENDING_ASSIGNMENT`, con un código de seguimiento (`SN-...`).
+2. `PUT /api/orders/{oid}` permite editar ítems, prioridad o dirección mientras está en `PENDING`.
+3. `PATCH /api/orders/{oid}/status` lo avanza: `CONFIRMED` (con repartidor) → `SHIPPED` → `DELIVERED`, o `CANCELLED`.
+4. `GET /api/tracking/{trackingCode}` muestra el estado sin exponer datos personales.
+5. `DELETE /api/orders/{oid}` lo elimina, solo si está `PENDING` o `CANCELLED`; también borra su entrega y sus comprobantes.
+
 ## Cómo correr el proyecto localmente
 
 1. Clonar el repositorio e instalar dependencias:
@@ -191,7 +272,7 @@ En `NODE_ENV=production`, los errores 5xx no exponen detalles internos: se devue
 
 ## Logging y monitoreo (Winston)
 
-Los mensajes sueltos de `console.log()` se reemplazaron por un **logger centralizado** con [Winston](https://github.com/winstonjs/winston) y [winston-daily-rotate-file](https://github.com/winstonjs/winston-daily-rotate-file). Se configura una sola vez en `src/config/logger.js` y se usa desde cualquier archivo con `import logger from '../config/logger.js'`.
+Los mensajes sueltos de `console.log()` se reemplazaron por un **logger centralizado** con [Winston](https://github.com/winstonjs/winston). Se configura una sola vez en `src/config/logger.js` y se usa desde cualquier archivo con `import logger from '../config/logger.js'`.
 
 ### Niveles de log
 
@@ -219,7 +300,7 @@ Formato de cada línea (consola y archivos): `timestamp [nivel] mensaje`
 | `NODE_ENV` | Nivel mínimo | Consola | Archivos |
 |---|---|---|---|
 | `development` | `debug` (todo) | Sí, con colores | Sí |
-| `production` | `info` (no muestra `http` ni `debug`) | Sí, sin colores | Sí |
+| `production` | `info` (no muestra `http` ni `debug`) | **No** (solo archivos). Se puede activar con `LOG_TO_CONSOLE=true` | Sí |
 | `test` | — | Silenciada | No se generan |
 
 ### Integración con el manejo de errores
@@ -237,7 +318,7 @@ La respuesta al cliente es la misma que en la Pre-entrega 3: el logger complemen
 | Archivo | Contenido | Rotación |
 |---|---|---|
 | `logs/error.log` | **Solo `error` y `fatal`** | Por tamaño: 5 MB por archivo, conserva los últimos 5 |
-| `logs/app-YYYY-MM-DD.log` | Todos los niveles activos según el entorno | Uno por día (o cada 20 MB), comprimidos, se conservan 14 días |
+| `logs/combined.log` | Toda la actividad: todos los niveles activos según el entorno | Por tamaño: 10 MB por archivo, conserva los últimos 5 |
 
 **Git:** los archivos generados no se suben. En `.gitignore` está `logs/*` (y `*.log`). Solo se versiona `logs/.gitkeep` para que la carpeta quede documentada en el repo.
 
@@ -260,11 +341,9 @@ Responde qué niveles se muestran en el entorno actual y cuáles se guardan en `
     { "nivel": "debug", "mensaje": "Prueba de log DEBUG: ...", "seMuestra": true, "seGuardaEnErrorLog": false },
     { "nivel": "fatal", "mensaje": "Prueba de log FATAL: ...", "seMuestra": true, "seGuardaEnErrorLog": true }
   ],
-  "archivos": { "errores": "logs/error.log", "rotados": "logs/app-%DATE%.log" }
+  "archivos": { "errores": "logs/error.log", "general": "logs/combined.log" }
 }
 ```
-
-Para verificar: mirá la consola (aparecen los 6 niveles en desarrollo), abrí `logs/error.log` (solo `error` y `fatal`) y `logs/app-<fecha>.log` (todos).
 
 ### Creación de pedidos
 
@@ -286,15 +365,18 @@ curl -X POST http://localhost:8080/api/orders -H "Content-Type: application/json
 | Tag | Endpoints |
 |---|---|
 | **Users** | `GET/POST /api/users`, `GET/PUT/DELETE /api/users/{uid}` |
-| **Orders** | `GET/POST /api/orders`, `GET /api/orders/{oid}` |
+| **Orders** | `GET/POST /api/orders`, `GET/PUT/DELETE /api/orders/{oid}`, `PATCH /api/orders/{oid}/status` |
+| **Tracking** | `GET /api/tracking/{trackingCode}` |
 | **Deliveries** | `GET /api/deliveries`, `GET /api/deliveries/{did}` |
 | **Mocks** | `GET /api/mocks/users`, `/couriers`, `/orders`, `/deliveries`, `/dataset` · `POST /api/mocks/seed`, `POST /api/mocks/seed/all` · `DELETE /api/mocks/seed` |
 | **Logger** | `GET /api/logger/test`: herramienta de validación, no una funcionalidad del negocio |
 | **Products** | `GET/POST /api/products`, `GET/PUT/DELETE /api/products/{pid}` |
+| **Uploads** | `POST /api/users/{uid}/documents`, `POST /api/orders/{oid}/receipts`, `POST /api/deliveries/{did}/receipts` (multipart/form-data) |
+| **Health** | `GET /health` |
 
 Cada endpoint indica método, ruta, descripción, parámetros de ruta y query, body esperado, respuesta exitosa y los errores posibles, con un ejemplo real de cada uno.
 
-**Schemas reutilizables** (`components/schemas`): `User`, `UserInput`, `UserUpdate`, `Product`, `ProductInput`, `ProductUpdate`, `Order`, `OrderInput`, `OrderItem`, `ShippingAddress`, `Delivery`, `Pagination`, `SuccessResponse`, `ErrorResponse`, `MockUser`, `MockOrder`, `MockDelivery`, `MockCounts`, `LogLevel`.
+**Schemas reutilizables** (`components/schemas`): `User`, `UserInput`, `UserUpdate`, `Product`, `ProductInput`, `ProductUpdate`, `Order` (envío), `OrderInput`, `OrderUpdate`, `OrderStatusUpdate`, `OrderItem`, `ShippingAddress`, `Delivery`, `TrackingInfo`, `FileMetadata`, `Pagination`, `SuccessResponse`, `ErrorResponse`, `MockUser`, `MockOrder`, `MockDelivery`, `MockCounts`, `LogLevel`.
 
 ## Testing (Mocha, Chai y Supertest)
 
@@ -334,14 +416,21 @@ tests/
 ├── helpers/
 │   ├── db.js                
 │   ├── factories.js         
-│   └── assertions.js        
+│   ├── assertions.js        
+│   ├── files.js
+│   └── process.js
 ├── functional/              
 │   ├── users.test.js
 │   ├── orders.test.js
+│   ├── shipment-flow.test.js
 │   ├── deliveries.test.js
+│   ├── uploads.test.js
 │   ├── mocks.test.js
 │   ├── logger.test.js
 │   ├── swagger.test.js
+│   ├── health.test.js
+│   ├── performance.test.js
+│   ├── production.test.js
 │   └── errors.test.js
 └── unit/                    
 ```
@@ -354,6 +443,10 @@ tests/
 | **Orders** | crear pedido válido (con su entrega), listar con cliente populado, filtrar por estado y prioridad, obtener por id | datos incompletos, dirección incompleta, ítem inválido, prioridad inválida, usuario inexistente, usuario que no es cliente, estado inválido, pedido inexistente (404) |
 | **Estados** (`PATCH /api/orders/{oid}/status`) | confirmar con repartidor, ciclo completo hasta `DELIVERED`, cancelar | estado inválido, estado faltante, transición no permitida (409), despachar sin repartidor, repartidor inválido, pedido inexistente |
 | **Deliveries** | listar con pedido populado, filtrar por estado, obtener por id | estado inválido, entrega inexistente (404) |
+| **Flujo de envío** (`shipment-flow`) | crear → editar → confirmar → despachar → entregar, con tracking en cada paso; editar dirección; eliminar con su entrega y archivos | sin campos editables, ítems inválidos, prioridad inválida, editar o eliminar en un estado no permitido (409), pedido inexistente, tracking inexistente (404) |
+| **Carga de archivos** | documento de usuario, licencia de repartidor, comprobantes de pedido y entrega (archivo en disco + metadatos en la base) | sin archivo, sin tipo, tipo de documento inválido, tipo de archivo no permitido (415), más de 5 MB (413), campo incorrecto, entidad inexistente |
+| **Health** | estado, entorno, uptime, timestamp | no expone datos sensibles |
+| **Producción** | criterio de endpoints internos y Swagger con `NODE_ENV=production`, límites de paginación, gzip | variables faltantes o inválidas impiden el arranque, body de más de 100 KB (413) |
 | **Mocks** | generar users, couriers, orders, deliveries y dataset; insertar con `seed` paso a paso y con `seed/all`; borrar solo los mocks | `qty` no numérica, 0, decimal, negativa o mayor a 500; dataset vacío; dependencias faltantes; colección inválida |
 | **Logger** | `GET /api/logger/test` con los 6 niveles | método no soportado |
 | **Swagger** | `/api/docs` (redirección y UI) y `/api/docs.json` | cada 404 documentado de un recurso por id se comprueba contra la API |
@@ -485,6 +578,7 @@ En los tests, los archivos se guardan en una carpeta temporal del sistema (`UPLO
 | `MONGODB_URI` | Sí | — | URI de MongoDB (`mongodb://` o `mongodb+srv://`) |
 | `NODE_ENV` | Sí | — | `development`, `test` o `production` |
 | `LOG_LEVEL` | No | `debug` en desarrollo, `info` en producción | Nivel mínimo de logs: `fatal`, `error`, `warning`, `info`, `http`, `debug` |
+| `LOG_TO_CONSOLE` | No | `true` en desarrollo, `false` en producción | Muestra los logs también en la consola (en test siempre está apagada) |
 | `PUBLIC_URL` | No | `http://localhost:<PORT>` | URL pública de la API (servicio externo). Se usa como servidor en Swagger |
 | `UPLOADS_DIR` | No | `uploads` | Carpeta raíz de los archivos subidos |
 | `BCRYPT_SALT_ROUNDS` | No | `10` | Costo del hash de passwords |
@@ -564,7 +658,7 @@ El motivo: los mocks y el logger test son herramientas de desarrollo y revisión
 - **Compresión gzip** de las respuestas (`compression`).
 - **Límite de body JSON:** 100 KB (si se supera, 413 `PAYLOAD_TOO_LARGE`).
 - **Mocks acotados:** máximo 500 registros por request.
-- **Logs controlados:** en producción el nivel mínimo es `info`, así que no se registra cada request (`http`) ni el `debug`.
+- **Logs controlados:** en producción el nivel mínimo es `info`, así que no se registra cada request (`http`) ni el `debug`, y por defecto no se escribe en consola.
 - **Sin operaciones que bloqueen el Event Loop** durante los requests: hash con bcrypt asíncrono y operaciones de archivos con `fs/promises`.
 - **Apagado ordenado:** ante `SIGTERM`/`SIGINT` (por ejemplo `docker stop`), el servidor deja de aceptar requests, cierra la conexión a MongoDB y termina.
 
@@ -572,9 +666,9 @@ El motivo: los mocks y el logger test son herramientas de desarrollo y revisión
 
 **Archivos:**
 
-- `Dockerfile`: imagen `node:22-slim`. Instala solo las dependencias de producción (`npm ci --omit=dev`), copia `src/`, corre con el usuario `node` (no root), expone el puerto **8080**, tiene `HEALTHCHECK` contra `/health` y arranca con `npm start`.
+- `Dockerfile` **multi-stage** sobre `node:22-slim`: la etapa `deps` instala solo las dependencias de producción (`npm ci --omit=dev`) y la etapa final copia esos `node_modules` y `src/`, así que la imagen no lleva tests, herramientas de desarrollo ni caché de npm. Corre con el usuario `node` (no root), expone el puerto **8080**, tiene `HEALTHCHECK` contra `/health` y arranca con `npm start`.
 - `.dockerignore`: deja afuera de la imagen `node_modules`, `.env` y `.env.*`, `.git`, `logs`, `uploads`, `coverage`, archivos temporales, `*.log` y los tests.
-- `docker-compose.yml` (opcional): levanta la API más un MongoDB, con volúmenes para `uploads`, `logs` y los datos.
+- `docker-compose.yml`: levanta la API y un MongoDB 7. Mongo tiene un **healthcheck** (`mongosh ... ping`) y la API usa `depends_on: condition: service_healthy`, así que **no arranca hasta que la base está lista**. Tiene volúmenes para `uploads`, `logs` y los datos de Mongo.
 
 **Construir la imagen:**
 
@@ -595,12 +689,15 @@ Para probar Swagger dentro del contenedor, habilitalo al ejecutar:
 docker run -d --name shipnow --env-file .env.production -e SWAGGER_ENABLED=true -p 8080:8080 shipnow-api
 ```
 
-**Con Docker Compose** (API + MongoDB):
+**Con Docker Compose** (API + MongoDB). No hace falta crear ningún `.env`: las variables están definidas en `docker-compose.yml`.
 
 ```bash
-cp .env.production.example .env.production
-docker compose up -d --build
+docker-compose up --build        # o: docker compose up --build
+docker-compose logs -f api       # ver los logs de la API
+docker-compose down              # apagar (agregá -v para borrar también los volúmenes)
 ```
+
+Variables que usa el compose: `PORT=8080`, `NODE_ENV=production`, `MONGODB_URI=mongodb://mongo:27017/shipnow`, `PUBLIC_URL=http://localhost:8080`, `LOG_TO_CONSOLE=true` (para ver los logs con `docker-compose logs`), `LOG_LEVEL=info`, `SWAGGER_ENABLED=true` y `ENABLE_INTERNAL_ENDPOINTS=false`. Swagger queda habilitado a propósito para poder revisar la API. Para cambiar `LOG_LEVEL`, `SWAGGER_ENABLED` o `ENABLE_INTERNAL_ENDPOINTS` sin editar el archivo: `SWAGGER_ENABLED=false docker-compose up`.
 
 **Probar:**
 
@@ -613,8 +710,8 @@ docker stop shipnow
 
 ### Logs y uploads
 
-- **Logs:** en el contenedor se escriben en la consola (se ven con `docker logs`) y en `/app/logs` (`error.log` y archivos diarios rotados, como en desarrollo). Para conservarlos al recrear el contenedor, montá un volumen: `-v shipnow_logs:/app/logs`.
-- **Uploads:** se guardan en `/app/uploads`. **El sistema de archivos del contenedor es efímero**, así que en producción hay que montar un volumen (`-v shipnow_uploads:/app/uploads`, como en `docker-compose.yml`). Si se escala a varias instancias, conviene usar un almacenamiento externo compartido (por ejemplo S3). Los límites siguen aplicando (5 MB, solo PDF/JPG/PNG) y al iniciar se borran los temporales de `uploads/tmp` con más de una hora.
+- **Logs:** en el contenedor se escriben en `/app/logs` (`error.log` y `combined.log`, con rotación por tamaño). En producción la consola está apagada por defecto. Para verlos con `docker logs`, usá `LOG_TO_CONSOLE=true`, como en el `docker-compose.yml`. Para conservarlos al recrear el contenedor, montá un volumen: `-v shipnow_logs:/app/logs`.
+- **Uploads:** en el repo, `uploads/` solo tiene un `.gitkeep`: los archivos subidos están en `.gitignore` y los tests usan una carpeta temporal propia, así que no quedan archivos de prueba. En el contenedor se guardan en `/app/uploads`. **El sistema de archivos del contenedor es efímero**, así que en producción hay que montar un volumen (`-v shipnow_uploads:/app/uploads`, como en `docker-compose.yml`). Si se escala a varias instancias, conviene usar un almacenamiento externo compartido (por ejemplo S3). Los límites siguen aplicando (5 MB, solo PDF/JPG/PNG) y al iniciar se borran los temporales de `uploads/tmp` con más de una hora.
 
 ## Estructura
 

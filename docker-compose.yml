@@ -1,26 +1,40 @@
 services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - shipnow_mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
   api:
     build: .
     image: shipnow-api
-    env_file: .env.production
-    environment:
-      MONGODB_URI: mongodb://mongo:27017/shipnow
+    restart: unless-stopped
     ports:
       - "8080:8080"
+    environment:
+      PORT: 8080
+      NODE_ENV: production
+      MONGODB_URI: mongodb://mongo:27017/shipnow
+      PUBLIC_URL: http://localhost:8080
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_TO_CONSOLE: "true"
+      UPLOADS_DIR: uploads
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      ENABLE_INTERNAL_ENDPOINTS: ${ENABLE_INTERNAL_ENDPOINTS:-false}
     volumes:
       - shipnow_uploads:/app/uploads
       - shipnow_logs:/app/logs
     depends_on:
-      - mongo
-    restart: unless-stopped
-
-  mongo:
-    image: mongo:7
-    volumes:
-      - shipnow_mongo:/data/db
-    restart: unless-stopped
+      mongo:
+        condition: service_healthy
 
 volumes:
+  shipnow_mongo:
   shipnow_uploads:
   shipnow_logs:
-  shipnow_mongo:

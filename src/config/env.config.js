@@ -4,7 +4,9 @@ import { configureLogger } from './logger.js';
 
 dotenv.config({ quiet: true });
 
-configureLogger(Object.values(NODE_ENVS).includes(process.env.NODE_ENV) ? process.env.NODE_ENV : NODE_ENVS.DEVELOPMENT);
+configureLogger(Object.values(NODE_ENVS).includes(process.env.NODE_ENV) ? process.env.NODE_ENV : NODE_ENVS.DEVELOPMENT, {
+  console: process.env.LOG_TO_CONSOLE?.trim().toLowerCase() === 'true' ? true : undefined,
+});
 
 const REQUIRED_VARS = ['PORT', 'MONGODB_URI', 'NODE_ENV'];
 
@@ -74,8 +76,9 @@ const config = Object.freeze({
   publicUrl: publicUrl.replace(/\/+$/, ''),
   internalEndpointsEnabled: parseBoolean('ENABLE_INTERNAL_ENDPOINTS', !isProduction),
   swaggerEnabled: parseBoolean('SWAGGER_ENABLED', !isProduction),
+  logToConsole: parseBoolean('LOG_TO_CONSOLE', process.env.NODE_ENV === NODE_ENVS.DEVELOPMENT),
 });
 
-configureLogger(config.nodeEnv, config.logLevel);
+configureLogger(config.nodeEnv, { level: config.logLevel, console: config.logToConsole });
 
 export default config;

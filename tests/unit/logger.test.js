@@ -2,7 +2,7 @@ import { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import app from '../../src/app.js';
-import logger, { formatLine, resolveLevel } from '../../src/config/logger.js';
+import logger, { formatLine, resolveLevel, resolveConsole } from '../../src/config/logger.js';
 import userRepository from '../../src/repositories/user.repository.js';
 import orderRepository from '../../src/repositories/order.repository.js';
 import deliveryRepository from '../../src/repositories/delivery.repository.js';
@@ -35,6 +35,13 @@ describe('Configuración del logger', () => {
   it('desarrollo registra desde debug y producción desde info', () => {
     assert.equal(resolveLevel(NODE_ENVS.DEVELOPMENT), 'debug');
     assert.equal(resolveLevel(NODE_ENVS.PRODUCTION), 'info');
+  });
+
+  it('la consola se usa solo en desarrollo (salvo LOG_TO_CONSOLE) y nunca en test', () => {
+    assert.equal(resolveConsole(NODE_ENVS.DEVELOPMENT), true);
+    assert.equal(resolveConsole(NODE_ENVS.PRODUCTION), false);
+    assert.equal(resolveConsole(NODE_ENVS.PRODUCTION, true), true);
+    assert.equal(resolveConsole(NODE_ENVS.TEST, true), false);
   });
 
   it('el formato es timestamp + [nivel] + mensaje', () => {

@@ -14,7 +14,7 @@ describe('Logger — /api/logger', () => {
       expect(n).to.have.all.keys('nivel', 'mensaje', 'seMuestra', 'seGuardaEnErrorLog');
       expect(n.seGuardaEnErrorLog).to.equal(LOG_LEVELS[n.nivel] <= LOG_LEVELS.error);
     });
-    expect(res.body.archivos).to.deep.equal({ errores: 'logs/error.log', rotados: 'logs/app-%DATE%.log' });
+    expect(res.body.archivos).to.deep.equal({ errores: 'logs/error.log', general: 'logs/combined.log' });
   });
 
   it('un método no soportado → 404 ROUTE_NOT_FOUND', async () => {

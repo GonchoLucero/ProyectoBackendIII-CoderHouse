@@ -20,11 +20,13 @@ export const ERRORS = Object.freeze({
   USER_NOT_FOUND: define('USER_NOT_FOUND', HTTP_STATUS.NOT_FOUND, 'Usuario no encontrado'),
   PRODUCT_NOT_FOUND: define('PRODUCT_NOT_FOUND', HTTP_STATUS.NOT_FOUND, 'Producto no encontrado'),
   ORDER_NOT_FOUND: define('ORDER_NOT_FOUND', HTTP_STATUS.NOT_FOUND, 'Pedido no encontrado'),
+  TRACKING_NOT_FOUND: define('TRACKING_NOT_FOUND', HTTP_STATUS.NOT_FOUND, 'No existe un envío con ese código de seguimiento'),
   DELIVERY_NOT_FOUND: define('DELIVERY_NOT_FOUND', HTTP_STATUS.NOT_FOUND, 'Entrega no encontrada'),
   ROUTE_NOT_FOUND: define('ROUTE_NOT_FOUND', HTTP_STATUS.NOT_FOUND, 'Ruta no encontrada'),
 
   DUPLICATE_EMAIL: define('DUPLICATE_EMAIL', HTTP_STATUS.CONFLICT, 'El email ya está registrado'),
   DUPLICATE_PRODUCT_CODE: define('DUPLICATE_PRODUCT_CODE', HTTP_STATUS.CONFLICT, 'Ya existe un producto con ese código'),
+  ORDER_NOT_MODIFIABLE: define('ORDER_NOT_MODIFIABLE', HTTP_STATUS.CONFLICT, 'El pedido no se puede modificar en su estado actual'),
   INVALID_STATUS_TRANSITION: define('INVALID_STATUS_TRANSITION', HTTP_STATUS.CONFLICT, 'El cambio de estado no está permitido'),
   DUPLICATE_KEY: define('DUPLICATE_KEY', HTTP_STATUS.CONFLICT, 'Ya existe un registro con ese valor único'),
 

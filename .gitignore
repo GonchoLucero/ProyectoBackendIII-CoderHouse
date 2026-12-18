@@ -9,4 +9,5 @@ node_modules/
 coverage/
 logs/*
 !logs/.gitkeep
-uploads/
+uploads/*
+!uploads/.gitkeep

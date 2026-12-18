@@ -1,16 +1,22 @@
-FROM node:22-slim
-
-ENV NODE_ENV=production \
-    PORT=8080
+FROM node:22-slim AS deps
 
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-COPY src ./src
+FROM node:22-slim AS runtime
 
-RUN mkdir -p logs uploads && chown -R node:node /app
+ENV NODE_ENV=production \
+    PORT=8080
+
+WORKDIR /app
+
+COPY --from=deps --chown=node:node /app/node_modules ./node_modules
+COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node src ./src
+
+RUN mkdir -p logs uploads && chown node:node logs uploads
 
 USER node
 

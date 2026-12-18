@@ -7,9 +7,19 @@ import {
   OrderNotFoundError,
   UserNotFoundError,
   InvalidStatusTransitionError,
+  NoFieldsToUpdateError,
+  OrderNotModifiableError,
 } from '../../errors/index.js';
-import { ORDER_STATUS, ORDER_PRIORITY, ORDER_STATUS_TRANSITIONS, PAGINATION, USER_ROLES } from '../../constants/index.js';
-import { ref, success, errors, sample, pathParam, queryParam, jsonBody } from '../helpers.js';
+import {
+  ORDER_STATUS,
+  ORDER_PRIORITY,
+  ORDER_STATUS_TRANSITIONS,
+  PAGINATION,
+  USER_ROLES,
+  EDITABLE_ORDER_STATUSES,
+  DELETABLE_ORDER_STATUSES,
+} from '../../constants/index.js';
+import { ref, success, noContent, errors, sample, pathParam, queryParam, jsonBody } from '../helpers.js';
 import { serverErrors, invalidJson } from './common.js';
 
 const ID = '6650f0c2a1b2c3d4e5f60718';
@@ -93,6 +103,48 @@ export const ordersPaths = {
           properties: { status: { type: 'string' }, payload: ref('Order') },
         }),
         ...errors('GET', `/api/orders/${ID}`, { 404: [sample(new OrderNotFoundError(ID))], ...serverErrors }),
+      },
+    },
+    put: {
+      tags: ['Orders'],
+      summary: 'Editar un pedido',
+      description: `Modifica ítems, prioridad o dirección de envío. Solo se permite en estado ${EDITABLE_ORDER_STATUSES.join(', ')}; si cambian los ítems se recalcula el total. El estado se cambia con PATCH /api/orders/{oid}/status.`,
+      parameters: [pathParam('oid', 'Id del pedido')],
+      requestBody: jsonBody(ref('OrderUpdate'), {
+        priority: ORDER_PRIORITY.URGENT,
+        items: [{ title: 'Caja grande', quantity: 1, unitPrice: 2500 }],
+      }),
+      responses: {
+        200: success('Pedido actualizado', {
+          type: 'object',
+          properties: { status: { type: 'string' }, payload: ref('Order') },
+        }),
+        ...errors('PUT', `/api/orders/${ID}`, {
+          400: [
+            sample(new NoFieldsToUpdateError(['items', 'priority', 'shippingAddress'])),
+            sample(new ValidationError('La cantidad del ítem 0 debe ser un entero mayor a 0', { field: 'items[0].quantity', value: 0 })),
+            sample(new MissingFieldsError(['shippingAddress.zipCode'])),
+            sample(new InvalidPriorityError('MAXIMA', ORDER_PRIORITY)),
+            invalidJson,
+          ],
+          404: [sample(new OrderNotFoundError(ID))],
+          409: [sample(new OrderNotModifiableError('ORD-1A2B3C4D', ORDER_STATUS.SHIPPED, 'editar', EDITABLE_ORDER_STATUSES))],
+          ...serverErrors,
+        }),
+      },
+    },
+    delete: {
+      tags: ['Orders'],
+      summary: 'Eliminar un pedido',
+      description: `Elimina el pedido, su entrega y los archivos de sus comprobantes. Solo se permite en estado ${DELETABLE_ORDER_STATUSES.join(' o ')}.`,
+      parameters: [pathParam('oid', 'Id del pedido')],
+      responses: {
+        204: noContent('Pedido eliminado (sin contenido)'),
+        ...errors('DELETE', `/api/orders/${ID}`, {
+          404: [sample(new OrderNotFoundError(ID))],
+          409: [sample(new OrderNotModifiableError('ORD-1A2B3C4D', ORDER_STATUS.SHIPPED, 'eliminar', DELETABLE_ORDER_STATUSES))],
+          ...serverErrors,
+        }),
       },
     },
   },

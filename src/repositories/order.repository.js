@@ -42,6 +42,18 @@ class OrderRepository {
     return matchedCount ? this.getById(id) : null;
   }
 
+  async update(id, data) {
+    if (!isValidId(id)) return null;
+    const { matchedCount } = await OrderModel.updateOne({ _id: id }, data, { runValidators: true });
+    return matchedCount ? this.getById(id) : null;
+  }
+
+  async delete(id) {
+    if (!isValidId(id)) return false;
+    const { deletedCount } = await OrderModel.deleteOne({ _id: id });
+    return deletedCount > 0;
+  }
+
   async addReceipt(id, metadata) {
     const { matchedCount } = await OrderModel.updateOne({ _id: id }, { $push: { receipts: metadata } });
     return matchedCount ? this.getById(id) : null;

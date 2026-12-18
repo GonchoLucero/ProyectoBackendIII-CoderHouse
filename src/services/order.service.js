@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
+import path from 'node:path';
 import orderRepository from '../repositories/order.repository.js';
 import deliveryRepository from '../repositories/delivery.repository.js';
 import userRepository from '../repositories/user.repository.js';
 import logger from '../config/logger.js';
+import { removeFile } from '../utils/file.utils.js';
 import {
   AppError,
   OrderNotFoundError,
@@ -12,8 +14,10 @@ import {
   MissingFieldsError,
   ValidationError,
   InvalidStatusTransitionError,
+  NoFieldsToUpdateError,
+  OrderNotModifiableError,
 } from '../errors/index.js';
-import { parsePagination, buildPagination } from '../utils/query.utils.js';
+import { pick, parsePagination, buildPagination } from '../utils/query.utils.js';
 import { validateEnum } from '../utils/validation.utils.js';
 import {
   ORDER_STATUS,
@@ -21,9 +25,17 @@ import {
   ORDER_STATUS_TRANSITIONS,
   DELIVERY_STATUS,
   USER_ROLES,
+  EDITABLE_ORDER_STATUSES,
+  DELETABLE_ORDER_STATUSES,
 } from '../constants/index.js';
 
 const ADDRESS_FIELDS = ['street', 'city', 'province', 'zipCode'];
+const UPDATABLE_FIELDS = ['items', 'priority', 'shippingAddress'];
+
+const calculateTotal = (items) => items.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0);
+const cleanItems = (items) => items.map(({ title, quantity, unitPrice }) => ({ title, quantity, unitPrice }));
+const cleanAddress = (address) => Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, address[f]]));
+const removeStoredFiles = (files = []) => Promise.all(files.map((file) => removeFile(path.resolve(file.path))));
 
 const randomCode = (prefix, bytes) => `${prefix}-${crypto.randomBytes(bytes).toString('hex').toUpperCase()}`;
 
@@ -110,6 +122,46 @@ class OrderService {
     return order;
   }
 
+  async updateOrder(id, data = {}) {
+    const changes = pick(data, UPDATABLE_FIELDS);
+    if (Object.keys(changes).length === 0) throw new NoFieldsToUpdateError(UPDATABLE_FIELDS);
+    if (changes.items !== undefined) validateItems(changes.items);
+    if (changes.shippingAddress !== undefined) validateAddress(changes.shippingAddress);
+    validateEnum(changes.priority, ORDER_PRIORITY, InvalidPriorityError);
+
+    const order = await orderRepository.getById(id);
+    if (!order) throw new OrderNotFoundError(id);
+    if (!EDITABLE_ORDER_STATUSES.includes(order.status)) {
+      throw new OrderNotModifiableError(order.code, order.status, 'editar', EDITABLE_ORDER_STATUSES);
+    }
+
+    const update = {};
+    if (changes.items) {
+      update.items = cleanItems(changes.items);
+      update.total = calculateTotal(changes.items);
+    }
+    if (changes.shippingAddress) update.shippingAddress = cleanAddress(changes.shippingAddress);
+    if (changes.priority) update.priority = changes.priority;
+
+    const updated = await orderRepository.update(id, update);
+    logger.info(`Pedido ${order.code} actualizado: ${Object.keys(update).join(', ')}`);
+    return updated;
+  }
+
+  async deleteOrder(id) {
+    const order = await orderRepository.getById(id);
+    if (!order) throw new OrderNotFoundError(id);
+    if (!DELETABLE_ORDER_STATUSES.includes(order.status)) {
+      throw new OrderNotModifiableError(order.code, order.status, 'eliminar', DELETABLE_ORDER_STATUSES);
+    }
+
+    const delivery = await deliveryRepository.deleteByOrder(id);
+    await orderRepository.delete(id);
+    await removeStoredFiles([...(order.receipts ?? []), ...(delivery?.receipts ?? [])]);
+
+    logger.info(`Pedido ${order.code} eliminado junto con su entrega`);
+  }
+
   async updateOrderStatus(id, data = {}) {
     const { status, courier } = data;
     if (status === undefined) throw new MissingFieldsError(['status']);
@@ -155,11 +207,11 @@ class OrderService {
     const orderData = {
       code: randomCode('ORD', 4),
       user: userId,
-      items: items.map(({ title, quantity, unitPrice }) => ({ title, quantity, unitPrice })),
-      total: items.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0),
+      items: cleanItems(items),
+      total: calculateTotal(items),
       status: ORDER_STATUS.PENDING,
       priority,
-      shippingAddress: Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, shippingAddress[f]])),
+      shippingAddress: cleanAddress(shippingAddress),
     };
 
     try {

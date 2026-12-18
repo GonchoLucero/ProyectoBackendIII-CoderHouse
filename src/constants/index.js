@@ -48,6 +48,10 @@ export const ORDER_STATUS_TRANSITIONS = Object.freeze({
   [ORDER_STATUS.CANCELLED]: Object.freeze([]),
 });
 
+export const EDITABLE_ORDER_STATUSES = Object.freeze([ORDER_STATUS.PENDING]);
+
+export const DELETABLE_ORDER_STATUSES = Object.freeze([ORDER_STATUS.PENDING, ORDER_STATUS.CANCELLED]);
+
 export const DELIVERY_STATUSES_WITH_COURIER = Object.freeze([
   DELIVERY_STATUS.ASSIGNED,
   DELIVERY_STATUS.IN_TRANSIT,
@@ -131,9 +135,9 @@ export const LOG_FILES = Object.freeze({
   ERROR_FILE: 'error.log',
   ERROR_MAX_SIZE_BYTES: 5 * 1024 * 1024,
   ERROR_MAX_FILES: 5,
-  ROTATING_PATTERN: 'app-%DATE%.log',
-  ROTATING_MAX_SIZE: '20m',
-  ROTATING_RETENTION: '14d',
+  COMBINED_FILE: 'combined.log',
+  COMBINED_MAX_SIZE_BYTES: 10 * 1024 * 1024,
+  COMBINED_MAX_FILES: 5,
 });
 
 export const UPLOAD_FIELDS = Object.freeze({

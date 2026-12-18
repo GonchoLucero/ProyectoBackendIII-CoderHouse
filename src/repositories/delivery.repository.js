@@ -3,6 +3,9 @@ import { DeliveryModel } from '../models/delivery.model.js';
 
 const ORDER_PUBLIC_FIELDS = 'code status priority total user';
 const COURIER_PUBLIC_FIELDS = 'first_name last_name phone vehicle role';
+const TRACKING_ORDER_FIELDS = 'code status priority createdAt shippingAddress.city shippingAddress.province';
+const TRACKING_COURIER_FIELDS = 'first_name vehicle';
+const TRACKING_FIELDS = 'trackingCode status estimatedDeliveryDate deliveredAt order courier updatedAt';
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -27,6 +30,20 @@ class DeliveryRepository {
       .populate('order', ORDER_PUBLIC_FIELDS)
       .populate('courier', COURIER_PUBLIC_FIELDS)
       .lean();
+  }
+
+  async getByTrackingCode(trackingCode) {
+    return DeliveryModel.findOne({ trackingCode }, TRACKING_FIELDS)
+      .populate('order', TRACKING_ORDER_FIELDS)
+      .populate('courier', TRACKING_COURIER_FIELDS)
+      .lean();
+  }
+
+  async deleteByOrder(orderId) {
+    if (!isValidId(orderId)) return null;
+    const delivery = await DeliveryModel.findOne({ order: orderId }, { receipts: 1 }).lean();
+    if (delivery) await DeliveryModel.deleteOne({ _id: delivery._id });
+    return delivery;
   }
 
   async getOrderIds() {

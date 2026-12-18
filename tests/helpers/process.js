@@ -67,6 +67,9 @@ export const runServer = async (env = {}, timeoutMs = 15000) => {
       resolve(exitCode);
     });
   });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const readLog = (name) => fs.readFile(path.join(cwd, 'logs', name), 'utf8').catch(() => '');
+  const [errorLog, combinedLog] = await Promise.all([readLog('error.log'), readLog('combined.log')]);
   await fs.rm(cwd, { recursive: true, force: true });
-  return { code, output: output.replace(/\x1b\[[0-9;]*m/g, '') };
+  return { code, output: output.replace(/\x1b\[[0-9;]*m/g, ''), errorLog, combinedLog };
 };

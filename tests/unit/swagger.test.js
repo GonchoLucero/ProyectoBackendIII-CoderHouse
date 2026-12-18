@@ -12,6 +12,7 @@ import deliveriesRouter from '../../src/routes/deliveries.router.js';
 import mocksRouter from '../../src/routes/mocks.router.js';
 import loggerRouter from '../../src/routes/logger.router.js';
 import healthRouter from '../../src/routes/health.router.js';
+import trackingRouter from '../../src/routes/tracking.router.js';
 import userRepository from '../../src/repositories/user.repository.js';
 import orderRepository from '../../src/repositories/order.repository.js';
 import deliveryRepository from '../../src/repositories/delivery.repository.js';
@@ -26,6 +27,7 @@ const ROUTERS = {
   '/api/mocks': mocksRouter,
   '/api/logger': loggerRouter,
   '/health': healthRouter,
+  '/api/tracking': trackingRouter,
 };
 
 const toOpenApiPath = (prefix, path) => `${prefix}${path === '/' ? '' : path}`.replace(/:(\w+)/g, '{$1}');

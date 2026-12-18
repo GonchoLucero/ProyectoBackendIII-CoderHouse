@@ -68,32 +68,39 @@ describe('Configuración por entorno (producción)', function () {
   });
 
   describe('Validación de variables al iniciar', () => {
-    it('si falta MONGODB_URI el servidor no arranca y lo dice claramente', async () => {
-      const { code, output } = await runServer({ PORT: '8091', NODE_ENV: 'production' });
+    it('si falta MONGODB_URI el servidor no arranca y lo registra como fatal en error.log', async () => {
+      const { code, output, errorLog } = await runServer({ PORT: '8091', NODE_ENV: 'production' });
+      expect(code).to.equal(1);
+      expect(errorLog).to.match(/\[fatal\].*Faltan variables de entorno obligatorias: MONGODB_URI/);
+      expect(output).to.equal('');
+    });
+
+    it('con LOG_TO_CONSOLE=true el mismo error también sale por consola', async () => {
+      const { code, output } = await runServer({ PORT: '8091', NODE_ENV: 'production', LOG_TO_CONSOLE: 'true' });
       expect(code).to.equal(1);
       expect(output).to.match(/\[fatal\].*Faltan variables de entorno obligatorias: MONGODB_URI/);
     });
 
     it('un LOG_LEVEL inválido también impide el arranque', async () => {
-      const { code, output } = await runServer({
+      const { code, errorLog } = await runServer({
         PORT: '8091',
         NODE_ENV: 'production',
         MONGODB_URI: 'mongodb://127.0.0.1:1/shipnow_test',
         LOG_LEVEL: 'verbose',
       });
       expect(code).to.equal(1);
-      expect(output).to.include('LOG_LEVEL inválido: "verbose"');
+      expect(errorLog).to.include('LOG_LEVEL inválido: "verbose"');
     });
 
     it('un valor booleano inválido impide el arranque', async () => {
-      const { code, output } = await runServer({
+      const { code, errorLog } = await runServer({
         PORT: '8091',
         NODE_ENV: 'production',
         MONGODB_URI: 'mongodb://127.0.0.1:1/shipnow_test',
         SWAGGER_ENABLED: 'si',
       });
       expect(code).to.equal(1);
-      expect(output).to.include('SWAGGER_ENABLED debe ser "true" o "false"');
+      expect(errorLog).to.include('SWAGGER_ENABLED debe ser "true" o "false"');
     });
   });
 });

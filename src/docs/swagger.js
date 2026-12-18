@@ -9,6 +9,7 @@ import { mocksPaths } from './paths/mocks.docs.js';
 import { loggerPaths } from './paths/logger.docs.js';
 import { uploadsPaths } from './paths/uploads.docs.js';
 import { healthPaths } from './paths/health.docs.js';
+import { trackingPaths } from './paths/tracking.docs.js';
 
 export const SWAGGER_PATHS = Object.freeze({
   UI: '/api/docs',
@@ -31,7 +32,8 @@ export const swaggerSpec = {
   servers: [{ url: config.publicUrl, description: config.isProduction ? 'Servidor' : 'Servidor local' }],
   tags: [
     { name: 'Users', description: 'Usuarios: clientes (USER), repartidores (COURIER) y administradores (ADMIN)' },
-    { name: 'Orders', description: 'Pedidos de los clientes' },
+    { name: 'Orders', description: 'Envíos (pedidos) de los clientes: CRUD y cambios de estado' },
+    { name: 'Tracking', description: 'Seguimiento de un envío por su código' },
     { name: 'Deliveries', description: 'Entregas asociadas a los pedidos y a sus repartidores' },
     { name: 'Mocks', description: 'Generación de datos simulados y carga controlada de datos de prueba' },
     { name: 'Logger', description: 'Herramienta interna para validar el sistema de logs' },
@@ -48,6 +50,7 @@ export const swaggerSpec = {
     ...productsPaths,
     ...uploadsPaths,
     ...healthPaths,
+    ...trackingPaths,
   },
   components: { schemas },
 };

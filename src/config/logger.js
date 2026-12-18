@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import winston from 'winston';
-import 'winston-daily-rotate-file';
 import { NODE_ENVS, LOG_LEVELS, LOG_COLORS, LOG_FILES } from '../constants/index.js';
 
 const { combine, timestamp, printf, colorize, errors } = winston.format;
@@ -27,14 +26,18 @@ const consoleFormat = (useColors) =>
 export const resolveLevel = (nodeEnv) =>
   nodeEnv === NODE_ENVS.PRODUCTION ? 'info' : 'debug';
 
-const buildTransports = (nodeEnv) => {
+export const resolveConsole = (nodeEnv, override) => {
+  if (nodeEnv === NODE_ENVS.TEST) return false;
+  return override ?? nodeEnv === NODE_ENVS.DEVELOPMENT;
+};
+
+const buildTransports = (nodeEnv, useConsole) => {
   const isTest = nodeEnv === NODE_ENVS.TEST;
-  const isProduction = nodeEnv === NODE_ENVS.PRODUCTION;
 
   const transports = [
     new winston.transports.Console({
-      format: consoleFormat(!isProduction),
-      silent: isTest,
+      format: consoleFormat(nodeEnv === NODE_ENVS.DEVELOPMENT),
+      silent: !useConsole,
     }),
   ];
 
@@ -51,14 +54,12 @@ const buildTransports = (nodeEnv) => {
       maxFiles: LOG_FILES.ERROR_MAX_FILES,
       tailable: true,
     }),
-    new winston.transports.DailyRotateFile({
-      dirname: LOG_FILES.DIR,
-      filename: LOG_FILES.ROTATING_PATTERN,
-      datePattern: 'YYYY-MM-DD',
+    new winston.transports.File({
+      filename: path.join(LOG_FILES.DIR, LOG_FILES.COMBINED_FILE),
       format: fileFormat,
-      maxSize: LOG_FILES.ROTATING_MAX_SIZE,
-      maxFiles: LOG_FILES.ROTATING_RETENTION,
-      zippedArchive: true,
+      maxsize: LOG_FILES.COMBINED_MAX_SIZE_BYTES,
+      maxFiles: LOG_FILES.COMBINED_MAX_FILES,
+      tailable: true,
     })
   );
 
@@ -74,15 +75,14 @@ const logger = winston.createLogger({
 
 let configuredKey = null;
 
-export const configureLogger = (nodeEnv, level) => {
-  const key = `${nodeEnv}:${level ?? ''}`;
-  if (configuredKey === key) return logger;
-  const sameEnv = configuredKey?.startsWith(`${nodeEnv}:`);
-  configuredKey = key;
+export const configureLogger = (nodeEnv, { level, console: consoleOverride } = {}) => {
+  const useConsole = resolveConsole(nodeEnv, consoleOverride);
+  const key = `${nodeEnv}:${useConsole}`;
   logger.level = level ?? resolveLevel(nodeEnv);
-  if (sameEnv) return logger;
+  if (configuredKey === key) return logger;
+  configuredKey = key;
   logger.clear();
-  buildTransports(nodeEnv).forEach((transport) => logger.add(transport));
+  buildTransports(nodeEnv, useConsole).forEach((transport) => logger.add(transport));
   return logger;
 };
 

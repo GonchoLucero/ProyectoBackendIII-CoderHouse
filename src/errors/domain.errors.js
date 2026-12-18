@@ -264,3 +264,21 @@ export class InternalEndpointDisabledError extends AppError {
     });
   }
 }
+
+export class TrackingNotFoundError extends AppError {
+  constructor(trackingCode) {
+    super(ERRORS.TRACKING_NOT_FOUND, {
+      message: `No existe un envío con el código de seguimiento ${trackingCode}`,
+      details: { trackingCode },
+    });
+  }
+}
+
+export class OrderNotModifiableError extends AppError {
+  constructor(code, status, action, allowedStatuses) {
+    super(ERRORS.ORDER_NOT_MODIFIABLE, {
+      message: `El pedido ${code} no se puede ${action} porque está en estado ${status}. Solo se puede en: ${allowedStatuses.join(', ')}`,
+      details: { status, allowedStatuses },
+    });
+  }
+}

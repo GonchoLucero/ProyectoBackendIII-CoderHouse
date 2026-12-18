@@ -8,7 +8,7 @@ export const loggerPaths = {
       tags: ['Logger'],
       summary: 'Probar el logger (herramienta interna)',
       description:
-        '**Herramienta de validación, no es una funcionalidad del negocio.** Genera un log de cada nivel (debug, http, info, warning, error, fatal) para verificar que aparecen en la consola y en los archivos de `logs/`. En `logs/error.log` solo quedan error y fatal.',
+        '**Herramienta de validación, no es una funcionalidad del negocio.** Genera un log de cada nivel (debug, http, info, warning, error, fatal) para verificar que aparecen donde corresponde: `logs/combined.log` (todos los niveles activos), `logs/error.log` (solo error y fatal) y la consola (solo en desarrollo).',
       responses: {
         200: success(
           'Se generó un log de cada nivel',
@@ -32,7 +32,7 @@ export const loggerPaths = {
               },
               archivos: {
                 type: 'object',
-                properties: { errores: { type: 'string' }, rotados: { type: 'string' } },
+                properties: { errores: { type: 'string' }, general: { type: 'string' } },
               },
             },
           },
@@ -50,7 +50,7 @@ export const loggerPaths = {
               })),
             archivos: {
               errores: `${LOG_FILES.DIR}/${LOG_FILES.ERROR_FILE}`,
-              rotados: `${LOG_FILES.DIR}/${LOG_FILES.ROTATING_PATTERN}`,
+              general: `${LOG_FILES.DIR}/${LOG_FILES.COMBINED_FILE}`,
             },
           }
         ),

@@ -19,6 +19,16 @@ const create = async (req, res) => {
   sendSuccess(res, HTTP_STATUS.CREATED, { payload: result });
 };
 
+const update = async (req, res) => {
+  const order = await orderService.updateOrder(req.params.oid, req.body);
+  sendSuccess(res, HTTP_STATUS.OK, { payload: order });
+};
+
+const remove = async (req, res) => {
+  await orderService.deleteOrder(req.params.oid);
+  res.status(HTTP_STATUS.NO_CONTENT).send();
+};
+
 const updateStatus = async (req, res) => {
   const result = await orderService.updateOrderStatus(req.params.oid, req.body);
   sendSuccess(res, HTTP_STATUS.OK, { payload: result });
@@ -29,4 +39,4 @@ const uploadReceipt = async (req, res) => {
   sendSuccess(res, HTTP_STATUS.CREATED, { payload: result });
 };
 
-export default { getAll, getById, create, updateStatus, uploadReceipt };
+export default { getAll, getById, create, update, remove, updateStatus, uploadReceipt };

@@ -26,7 +26,7 @@ class LoggerService {
       })),
       archivos: {
         errores: `${LOG_FILES.DIR}/${LOG_FILES.ERROR_FILE}`,
-        rotados: `${LOG_FILES.DIR}/${LOG_FILES.ROTATING_PATTERN}`,
+        general: `${LOG_FILES.DIR}/${LOG_FILES.COMBINED_FILE}`,
       },
     };
   }
